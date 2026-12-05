@@ -1,0 +1,154 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  metadata:
+    name: Check metadata, licence, and Lean sources
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Check Lean source requirements
+        run: python3 scripts/check-lean-sources.py
+      - name: Install Python YAML/JSON Schema validators
+        run: python3 -m pip install --quiet pyyaml jsonschema
+      - name: Validate formalization.yaml (v0.4), comparator.json, and repository hygiene
+        run: |
+          python3 - <<'PY'
+          import json
+          import pathlib
+          import re
+          import urllib.request
+          import yaml
+          import jsonschema
+
+          root = pathlib.Path(".")
+          schema_url = "https://raw.githubusercontent.com/mathlib-initiative/formalization.yaml/main/schema/v0.4.schema.json"
+          with urllib.request.urlopen(schema_url, timeout=30) as resp:
+              schema = json.loads(resp.read().decode("utf-8"))
+
+          doc = yaml.safe_load((root / "formalization.yaml").read_text(encoding="utf-8"))
+          jsonschema.validate(instance=doc, schema=schema)
+
+          assert doc.get("version") == "v0.4", "formalization.yaml version must be v0.4"
+          assert doc["project"]["license"] == "MIT", "project.license must be MIT"
+          assert "MIT License" in (root / "LICENSE").read_text(encoding="utf-8")
+          assert doc["status"]["sorry_count"] == 0, "status.sorry_count must be 0"
+          assert doc["status"]["sorry_in_definitions"] == 0
+
+          valid_source_types = {"paper", "book", "web discussion", "folklore", "original-proof", "other"}
+          for s in doc["sources"]:
+              assert s.get("type") in valid_source_types, f"Invalid source type: {s.get('type')}"
+
+          cfg = json.loads((root / "comparator.json").read_text(encoding="utf-8"))
+          assert cfg["challenge_module"] == "Challenge"
+          assert cfg["solution_module"] == "Solution"
+          assert "external_kernels" not in cfg
+          assert len(cfg["theorem_names"]) == 7
+
+          # Reject stray compiled artifacts outside .lake
+          bad_suffixes = {".olean", ".ilean", ".a", ".bc", ".dll", ".dylib", ".o", ".obj", ".so", ".trace"}
+          for p in root.rglob("*"):
+              if any(part in {".git", ".lake"} for part in p.parts) or p.is_dir():
+                  continue
+              assert p.suffix not in bad_suffixes, f"Unexpected build artifact tracked: {p}"
+
+          # Reject sorry/admit/native_decide tokens in Solution.lean, BridgeTorch.lean, and BridgeTorch/
+          def strip_comments(src: str) -> str:
+              out = []
+              i, n, depth = 0, len(src), 0
+              while i < n:
+                  if depth == 0 and src.startswith("--", i):
+                      j = src.find("\n", i + 2)
+                      i = n if j < 0 else j
+                  elif src.startswith("/-", i):
+                      depth += 1
+                      i += 2
+                  elif depth > 0 and src.startswith("-/", i):
+                      depth -= 1
+                      i += 2
+                  else:
+                      if depth == 0:
+                          out.append(src[i])
+                      i += 1
+              return "".join(out)
+
+          for p in [root / "Solution.lean", root / "BridgeTorch.lean"] + sorted((root / "BridgeTorch").glob("*.lean")):
+              stripped = strip_comments(p.read_text(encoding="utf-8"))
+              m = re.search(r"\b(sorry|admit|native_decide)\b", stripped)
+              assert not m, f"Disallowed token {m.group(0)!r} in {p}"
+
+          print("All metadata, comparator config, licence, and source hygiene checks passed.")
+          PY
+
+  build:
+    name: Build with Lean and audit axioms
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Check Lean source requirements before builds
+        run: python3 scripts/check-lean-sources.py
+      - uses: leanprover/lean-action@38fbc41a8c28c4cbaec22d7f7de508ec2e7c0dd9
+        with:
+          build: true
+      - name: Audit permitted axioms for all seven Solution theorems
+        run: |
+          tmpfile="$(mktemp --suffix=.lean)"
+          trap 'rm -f "$tmpfile"' EXIT
+          python3 - "$tmpfile" <<'PY'
+          import pathlib, sys
+          pathlib.Path(sys.argv[1]).write_text(
+              "import Solution\n\n"
+              "#print axioms BridgeTorch.thm1_capacity_two_optimal\n"
+              "#print axioms BridgeTorch.prop6_min_person1_trips\n"
+              "#print axioms BridgeTorch.prop8_capacity_three_initial\n"
+              "#print axioms BridgeTorch.thm20_capacity_three_optimal\n"
+              "#print axioms BridgeTorch.cor21_capacity_three_recurrence\n"
+              "#print axioms BridgeTorch.thm26_star_graph_optimal\n"
+              "#print axioms BridgeTorch.thm26_star_floor_sum\n",
+              encoding="utf-8",
+          )
+          PY
+          output="$(lake env lean "$tmpfile")"
+          echo "$output"
+          if echo "$output" | grep -Eq "sorryAx|Lean\.ofReduceBool|Lean\.trustCompiler"; then
+            echo "error: disallowed axiom detected in Solution theorem axioms" >&2
+            exit 1
+          fi
+
+  comparator:
+    name: Check statement against solution (lake comparator)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Check Lean source requirements before builds
+        run: python3 scripts/check-lean-sources.py
+      - uses: leanprover/lean-action@38fbc41a8c28c4cbaec22d7f7de508ec2e7c0dd9
+        with:
+          build: false
+      - name: Install bubblewrap for lake comparator's sandbox
+        run: |
+          sudo apt-get update -qq >/dev/null
+          sudo apt-get install -y -qq bubblewrap >/dev/null
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Run lake comparator with bundled independent kernels
+        run: bash scripts/verify-comparator.sh

@@ -1,0 +1,176 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathlib-initiative/formalization.yaml/main/schema/formalization.schema.json
+version: "v0.4"
+
+project:
+  name: "Some Generalizations of the Bridge and Torch Problem"
+  description: >-
+    Lean 4 formalization of Thang Pang Ern and Gerard Sayson's paper "Some Generalizations
+    of the Bridge and Torch Problem" (Journal of Integer Sequences, Vol. 29, 2026,
+    Article 26.5.6; arXiv:2608.05190), establishing closed-form optimal crossing times for
+    capacities c = 2 (A078476) and c = 3 (A392834), minimum trips by the fastest person
+    (A109613), and optimal parallel schedules and floor-sum identities on star graphs S(k).
+  authors:
+    - "WenVil"
+  license: "MIT"
+  responsible_maintainers:
+    - "WenVil"
+
+classification:
+  arxiv:
+    - "math.CO"
+    - "math.NT"
+  msc2020:
+    - "90B35"
+    - "90C27"
+    - "11B83"
+
+sources:
+  - title: "Some Generalizations of the Bridge and Torch Problem"
+    authors:
+      - "Thang Pang Ern"
+      - "Gerard Sayson"
+    id: "https://arxiv.org/abs/2608.05190"
+    type: "paper"
+    location: "https://cs.uwaterloo.ca/journals/JIS/VOL29/Ern/ern6.pdf"
+    relationship: "formalizes"
+    note: >-
+      Journal of Integer Sequences, Vol. 29 (2026), Article 26.5.6 (published October 9, 2026;
+      preprint arXiv:2608.05190). Statement numbering in Challenge.lean follows the published
+      JIS Vol. 29 version (ern6.pdf).
+    license: "unknown"
+    author_endorsement: "not-contacted"
+  - title: "OEIS Sequence A392834"
+    id: "https://oeis.org/A392834"
+    type: "web discussion"
+    location: "https://oeis.org/A392834"
+    relationship: "background"
+    note: "Optimal crossing time T_3(n) for the capacity-3 bridge and torch problem with times 1..n."
+  - title: "OEIS Sequence A078476"
+    id: "https://oeis.org/A078476"
+    type: "web discussion"
+    location: "https://oeis.org/A078476"
+    relationship: "background"
+    note: "Classical capacity-2 optimal crossing times T(n) for crossing times 1..n."
+  - title: "OEIS Sequence A109613"
+    id: "https://oeis.org/A109613"
+    type: "web discussion"
+    location: "https://oeis.org/A109613"
+    relationship: "background"
+    note: "Minimum number of trips 2 * ceil(n/2) - 1 by person 1 in optimal capacity-2 schedules."
+
+related_formalizations: []
+
+status:
+  scope: >-
+    Complete zero-sorry formalization of all 7 advertised results in Ern & Sayson (2026):
+    Theorem 1 and Proposition 6 for capacity c = 2 (`BridgeTorch.CapacityTwo`), Proposition 8,
+    Theorem 12 / Theorem 20, and Proposition 11 / Corollary 21 for capacity c = 3
+    (`BridgeTorch.CapacityThreeInit` and `BridgeTorch.CapacityThree`), and Theorem 26 (Eqs. 16-18)
+    for star graphs S(k) (`BridgeTorch.StarGraph`), built on frozen shared definitions
+    (`Challenge`, `BridgeTorch.Defs`) and wired cleanly in `Solution`.
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms:
+    - "propext"
+    - "Quot.sound"
+    - "Classical.choice"
+
+automation:
+  methods:
+    - method: "agent"
+      models:
+        - "gemini-4-hydrogen-xhigh"
+      framework: "Antigravity"
+      tool_setup: >-
+        Human-directed three-stage formalization in Antigravity with local Lean 4
+        (leanprover/lean4:v4.36.0) compiler feedback loop and reused Mathlib cache
+        (lake exe cache get), Python 3 dynamic-programming verification on n = 1..12 and
+        LP dual weight checks (D = 6, D = 36), strict LF/no-BOM/module source checks,
+        #print axioms auditing on all 7 theorems, v0.4 schema validation, and Ubuntu GitHub
+        Actions CI running lake comparator with bundled NanoDa and con-ron kernels.
+      cost:
+        wall_time: "~2 hours across Phases 1–2B local verification, plus Phase 3 CI setup"
+        spend_usd: "not tracked"
+        hardware: "local machine and GitHub-hosted ubuntu-latest CI"
+      prompting_notes: >-
+        Phase 1 froze Challenge.lean and BridgeTorch/Defs.lean with division-free cleared-denominator
+        statements and manual statement review; Phase 2A proved shared infrastructure, c = 2, and
+        star-graph theorems (`Basic.lean`, `CapacityTwo.lean`, `StarGraph.lean`); Phase 2B proved
+        c = 3 base cases via kernel-decided witnesses and scaled D = 6 / D = 36 LP dual bounds
+        (`CapacityThreeInit.lean`, `CapacityThree.lean`) and wired all 7 theorems in `Solution.lean`
+        with zero `sorry` and zero `native_decide`; Phase 3 completed repository hygiene, README.md,
+        and Ubuntu CI lake comparator verification.
+  spend_usd: "not tracked"
+  notes: >-
+    Human-directed three-stage formalization authored and maintained by WenVil:
+    (1) Phase 1 statement design, Python DP sanity checks, and manual review of Challenge.lean;
+    (2) Phase 2A/2B zero-sorry proof development across Basic.lean, CapacityTwo.lean,
+    StarGraph.lean, CapacityThreeInit.lean, and CapacityThree.lean by the Antigravity coding
+    agent (gemini-4-hydrogen-xhigh) in a local Lean 4.36.0 compiler feedback loop;
+    (3) human audit alongside full lake build, #print axioms across all 7 theorems, v0.4 metadata
+    validation, and Ubuntu GitHub Actions lake comparator verification.
+
+fidelity:
+  divergences: >-
+    (1) Theorem 1 clears denominators to 8 * opt + (if n % 2 = 0 then 40 else 42) = 2 * n^2 + 24 * n
+    alongside opt = (n^2 + 12n - 20) / 4 for n >= 2 so neither Nat.div nor Nat.sub introduces
+    ambiguity.
+    (2) Theorem 20 clears denominators by 36 in Nat and replaces -8 * cos(2n*pi/3) by its exact
+    periodic integer value (if n % 3 = 0 then -8 else 4), matching the real/trigonometric formula
+    verbatim for every n >= 7 while keeping Challenge.lean imports restricted to finite Nat/Finset
+    Mathlib modules.
+    (3) Uses Nat ceiling division ceilDiv a b := (a + b - 1) / b for b >= 1; all Nat subtractions
+    are guarded by explicit inequalities in hypotheses or conclusions (m * s * (s - 1) <= s * n
+    and r < 2 * m).
+
+review:
+  status: "self-assessed"
+  reviewers:
+    - "WenVil"
+  notes: >-
+    Full lake build, axiom audit (only propext, Classical.choice, Quot.sound across all seven
+    advertised theorems), formalization.yaml schema v0.4 validation, and Ubuntu GitHub Actions
+    lake comparator checks.
+
+alignment:
+  namespace: "BridgeTorch"
+  statements:
+    - source: "Theorem 1"
+      lean: "BridgeTorch.thm1_capacity_two_optimal"
+      module: "Solution"
+      status: "proved"
+      note: "Proved in BridgeTorch.CapacityTwo (optSched2 upper bound and person-weight LP lower bound)."
+    - source: "Proposition 6"
+      lean: "BridgeTorch.prop6_min_person1_trips"
+      module: "Solution"
+      status: "proved"
+      note: "Proved in BridgeTorch.CapacityTwo via return-slack optimality analysis."
+    - source: "Proposition 8"
+      lean: "BridgeTorch.prop8_capacity_three_initial"
+      module: "Solution"
+      status: "proved"
+      note: "Proved in BridgeTorch.CapacityThreeInit using kernel-checked witnesses for n = 1..6 and scaled D = 6 LP dual lower bounds."
+    - source: "Theorem 12, Theorem 20"
+      lean: "BridgeTorch.thm20_capacity_three_optimal"
+      module: "Solution"
+      status: "proved"
+      note: "Proved in BridgeTorch.CapacityThree using recursive Proposition 11 schedules on n = 7..12 bases and scaled D = 6 / D = 36 dual bounds."
+    - source: "Proposition 11, Corollary 21"
+      lean: "BridgeTorch.cor21_capacity_three_recurrence"
+      module: "Solution"
+      status: "proved"
+      note: "Proved in BridgeTorch.CapacityThree from thm20_capacity_three_optimal and targetT3_step."
+    - source: "Theorem 26 (Eqs. 16–17)"
+      lean: "BridgeTorch.thm26_star_graph_optimal"
+      module: "Solution"
+      status: "proved"
+      note: "Proved in BridgeTorch.StarGraph via single-bridge simulation and parallel-step exit-time counting."
+    - source: "Theorem 26 (Eq. 18)"
+      lean: "BridgeTorch.thm26_star_floor_sum"
+      module: "Solution"
+      status: "proved"
+      note: "Proved in BridgeTorch.StarGraph by equating quotient-remainder quadratic expansion to the finite floor sum."
+
+acknowledgements: >-
+  Thang Pang Ern and Gerard Sayson for the source paper; Lean 4 and Mathlib contributors;
+  Palomar Registry maintainers for the Challenge/Solution specification.

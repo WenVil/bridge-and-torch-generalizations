@@ -1,0 +1,19 @@
+{
+  "challenge_module": "Challenge",
+  "solution_module": "Solution",
+  "theorem_names": [
+    "BridgeTorch.thm1_capacity_two_optimal",
+    "BridgeTorch.prop6_min_person1_trips",
+    "BridgeTorch.prop8_capacity_three_initial",
+    "BridgeTorch.thm20_capacity_three_optimal",
+    "BridgeTorch.cor21_capacity_three_recurrence",
+    "BridgeTorch.thm26_star_graph_optimal",
+    "BridgeTorch.thm26_star_floor_sum"
+  ],
+  "definition_names": [],
+  "permitted_axioms": [
+    "propext",
+    "Quot.sound",
+    "Classical.choice"
+  ]
+}

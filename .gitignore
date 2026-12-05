@@ -1,0 +1,10 @@
+/.cache/
+/.lake/
+/docbuild/.lake/
+*.pdf
+*.tex
+*.tmp
+/*.py
+/scratch/
+audit_*.lean
+verify_*.py
