@@ -94,12 +94,15 @@ automation:
         hardware: "local machine and GitHub-hosted ubuntu-latest CI"
       prompting_notes: >-
         Phase 1 froze Challenge.lean and BridgeTorch/Defs.lean with division-free cleared-denominator
-        statements and manual statement review; Phase 2A proved shared infrastructure, c = 2, and
-        star-graph theorems (`Basic.lean`, `CapacityTwo.lean`, `StarGraph.lean`); Phase 2B proved
-        c = 3 base cases via kernel-decided witnesses and scaled D = 6 / D = 36 LP dual bounds
-        (`CapacityThreeInit.lean`, `CapacityThree.lean`) and wired all 7 theorems in `Solution.lean`
-        with zero `sorry` and zero `native_decide`; Phase 3 completed repository hygiene, README.md,
-        and Ubuntu CI lake comparator verification.
+        statements and manual statement review; Phase 2A proved shared infrastructure, c = 2
+        (`thm1_lower_bound` with `price2`/`sum_price2_exact` and `lem7_capacity_two`), and
+        star-graph theorems (`star_lower_bound`, `abundant_torch_optimal`, `thm26_floor_sum_proof`);
+        Phase 2B proved c = 3 base cases (`n = 1..6` via kernel-decided witnesses paired with
+        slowest-person, counting/case-analysis, and D = 6 slack/structural lower bounds) and
+        asymptotic n >= 7 results (Proposition 11 recursive construction plus D = 6 / D = 36
+        lower bounds) and wired all 7 theorems in `Solution.lean` with zero `sorry` and zero
+        `native_decide`; Phase 3 completed repository hygiene, README.md, and Ubuntu CI lake
+        comparator verification.
   spend_usd: "not tracked"
   notes: >-
     Human-directed three-stage formalization authored and maintained by WenVil:
@@ -139,37 +142,62 @@ alignment:
       lean: "BridgeTorch.thm1_capacity_two_optimal"
       module: "Solution"
       status: "proved"
-      note: "Proved in BridgeTorch.CapacityTwo (optSched2 upper bound and person-weight LP lower bound)."
+      note: >-
+        Proved in BridgeTorch.CapacityTwo via thm1_proof using recursive witness optSched2 and
+        dual-price lower bound thm1_lower_bound (unscaled Nat weights price2 with lambda = 5,
+        local_ineq_c2, return_ineq_c2, and telescoping sum sum_price2_exact).
     - source: "Proposition 6"
       lean: "BridgeTorch.prop6_min_person1_trips"
       module: "Solution"
       status: "proved"
-      note: "Proved in BridgeTorch.CapacityTwo via return-slack optimality analysis."
+      note: >-
+        Proved in BridgeTorch.CapacityTwo via prop6_proof: optSched2_p1_trips gives the witness;
+        for n >= 3, lem7_capacity_two combines return-cost estimate ret_cost_bound with forward
+        crossing counts per cost threshold (fwd_layer2_bound and covering people with cost >= c
+        via list_card_ge_cover) and optimality to derive the person-1 trip lower bound.
     - source: "Proposition 8"
       lean: "BridgeTorch.prop8_capacity_three_initial"
       module: "Solution"
       status: "proved"
-      note: "Proved in BridgeTorch.CapacityThreeInit using kernel-checked witnesses for n = 1..6 and scaled D = 6 LP dual lower bounds."
+      note: >-
+        Proved in BridgeTorch.CapacityThreeInit via prop8_proof: kernel-checked witnesses
+        s3_1_steps..s3_6_steps (valid_and_cost_of_checkSched) paired with lower bounds:
+        last_person_lower_bound (n = 1..3), standalone counting and case analysis lb_c3_n4 (n = 4),
+        direct D = 6 slack identity prop17_exact_slack evaluation lb_c3_n5 (n = 5), and
+        prop17_exact_slack plus singleton-return, fwdSlack6_fin6_facts, and parity/count
+        contradiction lb_c3_n6 (n = 6).
     - source: "Theorem 12, Theorem 20"
       lean: "BridgeTorch.thm20_capacity_three_optimal"
       module: "Solution"
       status: "proved"
-      note: "Proved in BridgeTorch.CapacityThree using recursive Proposition 11 schedules on n = 7..12 bases and scaled D = 6 / D = 36 dual bounds."
+      note: >-
+        Proved in BridgeTorch.CapacityThree via thm20_proof using recursive Proposition 11
+        schedules (optSched3 from prop11Pfx and s3_7_steps..s3_12_steps) and thm20_lower_bound
+        (prop17_exact_slack combined with 36-cleared targetT3_cleared gap analysis).
     - source: "Proposition 11, Corollary 21"
       lean: "BridgeTorch.cor21_capacity_three_recurrence"
       module: "Solution"
       status: "proved"
-      note: "Proved in BridgeTorch.CapacityThree from thm20_capacity_three_optimal and targetT3_step."
+      note: "Proved in BridgeTorch.CapacityThree via cor21_proof from thm20_proof, IsOptimalTime.unique, and targetT3_step."
     - source: "Theorem 26 (Eqs. 16–17)"
       lean: "BridgeTorch.thm26_star_graph_optimal"
       module: "Solution"
       status: "proved"
-      note: "Proved in BridgeTorch.StarGraph via single-bridge simulation and parallel-step exit-time counting."
+      note: >-
+        Proved in BridgeTorch.StarGraph via thm26_opt_proof: optStar_le_opt2 upper bound
+        (embedBridgeSched), star_lower_bound (every person has an outward move via
+        person_outward_step_exists, capping each round's outward movers at 2m via
+        outwardMovers_card_le, bounding rounds per cost threshold with list_card_ge_cover_B,
+        and summing with sum_ceilDiv_identity), abundant_torch_optimal (batchSchedFrom for
+        ceilDiv n 2 <= t), and eq17_identity.
     - source: "Theorem 26 (Eq. 18)"
       lean: "BridgeTorch.thm26_star_floor_sum"
       module: "Solution"
       status: "proved"
-      note: "Proved in BridgeTorch.StarGraph by equating quotient-remainder quadratic expansion to the finite floor sum."
+      note: >-
+        Proved in BridgeTorch.StarGraph via thm26_floor_sum_proof: shifts the floor sum into
+        a ceiling sum via sum_floor_eq_sum_ceilDiv and compares against abundant_torch_optimal
+        by splitting into cases k <= t and k > t (where s = 1 forces total time n).
 
 acknowledgements: >-
   Thang Pang Ern and Gerard Sayson for the source paper; Lean 4 and Mathlib contributors;
